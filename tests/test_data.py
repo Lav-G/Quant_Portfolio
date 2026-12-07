@@ -3,6 +3,7 @@ import pandas as pd
 import pytest
 
 from portfolio_lab.data import (
+    build_covariance,
     check_prices,
     load_prices_csv,
     make_synthetic_prices,
@@ -91,6 +92,18 @@ def test_check_prices_rejects_text_price():
 
     with pytest.raises(ValueError):
         check_prices(prices)
+
+
+def test_build_covariance_has_expected_off_diagonal_entries():
+    volatilities = np.array([0.01, 0.02])
+
+    covariance = build_covariance(
+        volatilities,
+        correlation=0.3,
+    )
+
+    assert covariance[0, 1] == pytest.approx(0.00006, abs=1e-12)
+    assert covariance[1, 0] == pytest.approx(0.00006, abs=1e-12)
 
 
 def test_synthetic_prices_same_seed_gives_same_output():
