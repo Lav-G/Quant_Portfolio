@@ -42,6 +42,22 @@ def load_prices_csv(path: str | Path) -> pd.DataFrame:
     return check_prices(prices)
 
 
+def build_covariance(
+    volatilities: np.ndarray,
+    correlation: float,
+) -> np.ndarray:
+    """Build a covariance matrix from volatilities and shared correlation."""
+    volatilities = np.asarray(volatilities, dtype=float)
+
+    correlation_matrix = np.full(
+        (volatilities.size, volatilities.size),
+        correlation,
+    )
+    np.fill_diagonal(correlation_matrix, 1.0)
+
+    return np.outer(volatilities, volatilities) * correlation_matrix
+
+
 def make_synthetic_prices(
     n_days: int = 252,
     n_assets: int = 4,
@@ -59,15 +75,9 @@ def make_synthetic_prices(
 
     volatilities = np.linspace(0.01, 0.03, n_assets)
     target_correlation = 0.3
-
-    correlation_matrix = np.full(
-        (n_assets, n_assets),
+    covariance_matrix = build_covariance(
+        volatilities,
         target_correlation,
-    )
-    np.fill_diagonal(correlation_matrix, 1.0)
-
-    covariance_matrix = (
-        np.outer(volatilities, volatilities) * correlation_matrix
     )
 
     mean_log_returns = np.full(n_assets, 0.0002)
