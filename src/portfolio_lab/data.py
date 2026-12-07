@@ -35,6 +35,45 @@ def check_prices(prices: pd.DataFrame) -> pd.DataFrame:
     return prices
 
 
+def correct_known_split_anomalies(
+    prices: pd.DataFrame,
+) -> pd.DataFrame:
+    """Correct Yahoo's under-scaled closes on Dec 19–20, 2019."""
+    split_factors = {
+        "NIFTYBEES.NS": 10,
+        "BANKBEES.NS": 10,
+        "PSUBNKBEES.NS": 10,
+        "GOLDBEES.NS": 100,
+    }
+    correction_dates = pd.to_datetime(
+        ["2019-12-19", "2019-12-20"]
+    )
+
+    corrected = prices.copy()
+    dates_to_correct = correction_dates.intersection(corrected.index)
+
+    # Data covering other dates does not need this specific correction.
+    if dates_to_correct.empty:
+        return check_prices(corrected)
+
+    missing_tickers = [
+        ticker
+        for ticker in split_factors
+        if ticker not in corrected.columns
+    ]
+    if missing_tickers:
+        raise ValueError(
+            f"Prices are missing split-affected tickers: {missing_tickers}"
+        )
+
+    for ticker, factor in split_factors.items():
+        corrected.loc[dates_to_correct, ticker] = (
+            corrected.loc[dates_to_correct, ticker] * factor
+        )
+
+    return check_prices(corrected)
+
+
 def load_prices_csv(path: str | Path) -> pd.DataFrame:
     """Load a date-indexed price table from a CSV file."""
     prices = pd.read_csv(path, index_col=0, parse_dates=True)
@@ -103,3 +142,27 @@ def make_synthetic_prices(
     )
 
     return check_prices(prices)
+
+
+def flag_large_moves(
+    prices: pd.DataFrame,
+    threshold: float = 0.20,
+) -> pd.DataFrame:
+    """List daily log returns whose absolute size exceeds the threshold."""
+    check_prices(prices)
+
+    if not np.isfinite(threshold) or threshold <= 0:
+        raise ValueError("threshold must be a finite positive number.")
+
+    log_returns = np.log(prices / prices.shift(1))
+    is_large = log_returns.abs() > threshold
+    row_positions, column_positions = np.where(is_large.to_numpy())
+    return_values = log_returns.to_numpy()
+
+    return pd.DataFrame(
+        {
+            "Date": prices.index.take(row_positions),
+            "Ticker": prices.columns.take(column_positions),
+            "Log_Return": return_values[row_positions, column_positions],
+        }
+    )
