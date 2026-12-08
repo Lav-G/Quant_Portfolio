@@ -154,3 +154,80 @@ The latest test run completed successfully:
 ```
 
 The split correction, downloader, price validation, and tests are ready to upload to GitHub. Do not upload `data/raw/indian_etf_prices.csv`; it contains downloaded market data and is ignored by Git.
+## Session 4: Log returns and annual numbers
+
+### Work done
+
+Added `src/portfolio_lab/returns.py` with:
+
+- `log_returns(prices)`, which computes daily log returns as `ln(P_t / P_t-1)`. It reuses `check_prices` from `data.py`, so zero and negative prices are rejected, and it drops the first row because it has no previous day.
+- `simple_returns(log_rets)`, which converts log returns to simple returns with `exp(x) - 1`.
+- `annualized_mean(log_rets)`, the daily mean multiplied by 252 trading days.
+- `annualized_vol(log_rets)`, the daily sample standard deviation multiplied by √252.
+- `growth_index(log_rets)`, the growth of one unit invested, from cumulative log returns.
+- `summary_table(log_rets)`, one row per asset with annualized mean and volatility.
+
+Tests are in `tests/test_returns.py`. They were written before the functions, starting from a hand-calculated three-price series, 100 → 110 → 99:
+
+- Log returns are ln(1.1) ≈ 0.0953 and ln(0.9) ≈ −0.1054.
+- The sum of the log returns equals ln(0.99) ≈ −0.0101.
+- A zero price raises `ValueError`.
+- Simple returns are +0.10 and −0.10.
+- Compounding the simple returns from 100 gives 99.
+- A constant daily log return of 0.001 over 10 days annualizes to 0.252.
+- Two alternating daily returns of ±0.01 annualize to the expected volatility, 0.01 × √2 × √252.
+- The growth index ends at 0.99.
+- The summary table has one row per asset.
+
+Result: 10 passing in `test_returns.py`. Full project suite: 30 passing.
+
+### Partner sign-off
+
+Pending. Partner (Person A) to explain in their own words why volatility scales with the square root of time.
+
+## Session 5: First look at the universe
+
+### Work done
+
+Added `scripts/universe_overview.py`. It loads the cleaned cache `data/raw/indian_etf_prices_after_split_fix.csv`, computes log returns, and writes:
+
+- `reports/output/summary_table.csv`, the annualized mean and volatility for each ETF
+- `reports/output/growth.png`, cumulative growth of one unit for all eight ETFs, with a legend and labeled axes
+
+The chart uses matplotlib's `Agg` backend, which saves to file without opening a window. The local Tk installation was broken, so the default window-based backend failed.
+
+Added correlation tests to `tests/test_returns.py`: the diagonal of the correlation matrix equals 1, and the matrix is symmetric.
+
+### Results (annualized, 2015 to 2024)
+
+| ETF | Annual mean | Annual volatility |
+|---|---:|---:|
+| NIFTYBEES.NS | 0.1237 | 0.1552 |
+| JUNIORBEES.NS | 0.1450 | 0.1773 |
+| BANKBEES.NS | 0.1092 | 0.2207 |
+| PSUBNKBEES.NS | 0.0470 | 0.3311 |
+| CPSEETF.NS | 0.1317 | 0.2244 |
+| GOLDBEES.NS | 0.1032 | 0.1292 |
+| LIQUIDBEES.NS | 0.0413 | 0.0117 |
+| CONSUMBEES.NS | 0.1381 | 0.3407 |
+
+Most correlated pair (daily log returns): NIFTYBEES.NS and BANKBEES.NS, 0.86.
+
+Least correlated pair among the columns printed: GOLDBEES.NS and NIFTYBEES.NS, −0.06. Check this against the full matrix, because the printed table was truncated in the middle.
+
+### One sentence per asset
+
+NIFTYBEES.NS: A broad large-cap index with moderate risk (15.5% a year) and a steady return (12.4%), and it moves closely with BANKBEES.NS and JUNIORBEES.NS.
+JUNIORBEES.NS: The highest average return in the universe (14.5% a year), with somewhat more volatility than NIFTYBEES.NS (17.7%) and a strong link to it (correlation 0.78).
+BANKBEES.NS: A banking-sector fund with high volatility (22.1%) and a return of 10.9%, and it is the most closely linked to NIFTYBEES.NS (correlation 0.86).
+PSUBNKBEES.NS: A public-sector bank fund with the second-highest volatility (33.1%) and the lowest return of the equity funds (4.7%), and it moves only loosely with NIFTYBEES.NS (correlation 0.58).
+CPSEETF.NS: A public-sector enterprise fund with a return of 13.2% and volatility of 22.4%, and it moves moderately with NIFTYBEES.NS (correlation 0.63).
+GOLDBEES.NS: A gold fund with the lowest volatility among the equity-linked funds (12.9%) and a return of 10.3%, and its slightly negative correlation with the equity funds makes it the most useful diversifier in this set.
+LIQUIDBEES.NS: A cash-like fund with almost no volatility (1.2%), a return of 4.1%, and near-zero correlation with every other ETF, so it behaves like cash.
+CONSUMBEES.NS: A consumption fund with the highest volatility in the universe (34.1%), a high return of 13.8%, and only a modest link to NIFTYBEES.NS (correlation 0.29).
+
+### Partner sign-off
+
+Pending. Partner (Person A) to name the most and least correlated pairs and explain why they matter, without notes.
+
+Result: 30 passing across the full project suite.
