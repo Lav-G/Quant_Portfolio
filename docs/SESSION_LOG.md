@@ -189,7 +189,7 @@ Pending. Partner (Person A) to explain in their own words why volatility scales 
 
 ### Work done
 
-Added `scripts/universe_overview.py`. It loads the cleaned cache `data/raw/indian_etf_prices_after_split_fix.csv`, computes log returns, and writes:
+Added `scripts/universe_overview.py`. It loads the canonical cleaned cache `data/raw/indian_etf_prices.csv`, computes log returns, and writes:
 
 - `reports/output/summary_table.csv`, the annualized mean and volatility for each ETF
 - `reports/output/growth.png`, cumulative growth of one unit for all eight ETFs, with a legend and labeled axes
@@ -213,7 +213,7 @@ Added correlation tests to `tests/test_returns.py`: the diagonal of the correlat
 
 Most correlated pair (daily log returns): NIFTYBEES.NS and BANKBEES.NS, 0.86.
 
-Least correlated pair among the columns printed: GOLDBEES.NS and NIFTYBEES.NS, −0.06. Check this against the full matrix, because the printed table was truncated in the middle.
+Most correlated pair in the full matrix: NIFTYBEES.NS and BANKBEES.NS, 0.86. Least correlated pair in the full matrix: PSUBNKBEES.NS and GOLDBEES.NS, −0.10. The least-correlated pair previously recorded from the truncated printout was incorrect.
 
 ### One sentence per asset
 
@@ -224,10 +224,74 @@ PSUBNKBEES.NS: A public-sector bank fund with the second-highest volatility (33.
 CPSEETF.NS: A public-sector enterprise fund with a return of 13.2% and volatility of 22.4%, and it moves moderately with NIFTYBEES.NS (correlation 0.63).
 GOLDBEES.NS: A gold fund with the lowest volatility among the equity-linked funds (12.9%) and a return of 10.3%, and its slightly negative correlation with the equity funds makes it the most useful diversifier in this set.
 LIQUIDBEES.NS: A cash-like fund with almost no volatility (1.2%), a return of 4.1%, and near-zero correlation with every other ETF, so it behaves like cash.
-CONSUMBEES.NS: A consumption fund with the highest volatility in the universe (34.1%), a high return of 13.8%, and only a modest link to NIFTYBEES.NS (correlation 0.29).
+CONSUMBEES.NS: A consumption fund with the highest measured volatility in this sample (34.1%), a sample annualized mean of 13.8%, and a modest link to NIFTYBEES.NS (correlation 0.29). These values need the data-quality and liquidity caveat recorded below.
+
+### CONSUMBEES move investigation before Module 3
+
+I screened simple price changes between consecutive retained rows for absolute moves above 10%, then counted opposite moves above 10% within two subsequent retained rows. Because the complete-row policy drops dates with a missing value in any ETF, consecutive retained rows are not always consecutive exchange sessions. This is a first-pass flag count, not proof of an erroneous price or a count of strictly one-session returns.
+
+| ETF | Daily moves above 10% | Opposite-move pairs within two rows |
+|---|---:|---:|
+| NIFTYBEES.NS | 1 | 0 |
+| JUNIORBEES.NS | 0 | 0 |
+| BANKBEES.NS | 1 | 0 |
+| PSUBNKBEES.NS | 6 | 1 |
+| CPSEETF.NS | 3 | 0 |
+| GOLDBEES.NS | 0 | 0 |
+| LIQUIDBEES.NS | 0 | 0 |
+| CONSUMBEES.NS | 20 | 5 |
+
+I compared the five CONSUMBEES pairs and the one PSUBNKBEES pair against NSE's official [Security-wise Archives](https://www.nseindia.in/report-detail/eq_security), using the Equity segment and EQ series. NSE closes matched the Yahoo cache on the event dates present in the cleaned file. Where a preceding date was absent from the complete-row cache, NSE's reported previous close supplied the comparison baseline:
+
+| ETF and dates | NSE close sequence (₹) | Notes |
+|---|---|---|
+| CONSUMBEES, Feb 16, 18, 19 2015 | 39.30 → 33.90 → 39.95 | Feb 19 volume: 324 units |
+| CONSUMBEES, Mar 25–27 2015 | 37.00 → 32.00 → 35.99 | Mar 25 was absent from the complete-row cache; NSE reported 37.00 as Mar 26's previous close; Mar 27 volume: 14 units |
+| CONSUMBEES, Jun 22–24 2015 | 33.84 → 30.02 → 33.84 | Jun 23–24 volumes: 225 and 465 units |
+| CONSUMBEES, May 18, 19, 22 2017 | 43.60 → 52.83 → 43.43 | May 18 volume: 441 units |
+| CONSUMBEES, May 25, 26, 29 2017 | 45.88 → 50.50 → 45.06 | The NSE closes confirm both moves |
+| PSUBNKBEES, Mar 11–13 2020 | 17.86 → 16.07 → 17.90 | The moves occurred during the March 2020 market fall |
+
+The matching NSE records show these were not Yahoo-only transcription errors. Several CONSUMBEES closes had very low trading volume, so they may reflect illiquidity and noisy closing prices. I chose to keep the reported prices and retain all dates for all eight ETFs, while documenting this limitation; I did not hand-edit prices or remove aligned observations. The 2015–2017 annualized volatility is 58.7%, compared with 17.6% for 2018–2024 and 34.1% for the full sample. Log-return observations with absolute size above ln(1.1) account for about 35.3% of CONSUMBEES' sum of squared log returns. Its 34.1% volatility and 13.8% annualized mean are therefore sample statistics that are sensitive to thinly traded observations, not clean estimates of typical future risk or return.
+
+### Canonical cache and split-correction guard
+
+`data/raw/indian_etf_prices.csv` and `data/raw/indian_etf_prices_after_split_fix.csv` were byte-for-byte identical. I kept `indian_etf_prices.csv` as the one canonical local cache, updated `scripts/universe_overview.py` to use it, and removed the duplicate. Both are excluded from Git by the raw-data ignore rule.
+
+I added a guard to `correct_known_split_anomalies`: it compares Dec 19–20 values with a reference formed from the Dec 18 and Dec 23 prices. It multiplies only values still at the known under-scaled level, leaves already corrected values alone, and raises an error for an ambiguous scale. A test calls the correction twice and checks the second call does not change the result.
+
+I added `*.egg-info/` to `.gitignore` so generated package metadata is not uploaded.
 
 ### Partner sign-off
 
-Pending. Partner (Person A) to name the most and least correlated pairs and explain why they matter, without notes.
+Pending. Person A should name the most and least correlated pairs and explain why they matter in their own words.
 
-Result: 30 passing across the full project suite.
+Result: 31 passing across the full project suite after adding the split-correction repeat-call test.
+## Session 6: Value at Risk and Expected Shortfall
+
+### Work done
+
+Added `historical_var` and `expected_shortfall` in `src/portfolio_lab/risk.py`. Both accept a confidence level and return a positive loss amount for each ETF. A 95% confidence level measures the 5% tail; 99% confidence measures the 1% tail.
+
+The tests use seeded normal returns with a known volatility. The 5% VaR is checked against the normal-theory estimate of about 1.645 times volatility. The tests also check that Expected Shortfall is at least as large as VaR and that invalid confidence levels are rejected.
+
+### Historical estimates
+
+| ETF | VaR 5% | ES 5% | VaR 1% | ES 1% |
+|---|---:|---:|---:|---:|
+| NIFTYBEES.NS | 1.44% | 2.32% | 2.66% | 4.10% |
+| JUNIORBEES.NS | 1.70% | 2.70% | 3.18% | 4.64% |
+| BANKBEES.NS | 2.07% | 3.30% | 3.76% | 5.83% |
+| PSUBNKBEES.NS | 3.28% | 4.70% | 5.63% | 7.07% |
+| CPSEETF.NS | 2.03% | 3.26% | 3.57% | 5.82% |
+| GOLDBEES.NS | 1.17% | 1.77% | 2.24% | 2.85% |
+| LIQUIDBEES.NS | 0.00% | 0.00% | 0.00% | 0.01% |
+| CONSUMBEES.NS | 2.46% | 5.50% | 7.68% | 10.57% |
+
+The output values are in log-return loss units, converted to percentages for display. The 1% tail focuses on rarer and more severe losses, so its VaR and Expected Shortfall are generally larger. LIQUIDBEES VaR is floored at zero when the estimated quantile is nonpositive; this does not mean the fund is risk-free.
+
+CONSUMBEES has the largest 1% tail estimates. These historical measures are sensitive to the documented large moves and thinly traded observations, so they should not be treated as forecasts.
+
+The complete-row policy drops dates with missing prices across the ETF universe. As a result, adjacent retained return observations may span more than one exchange session. These estimates describe losses between retained observations and are not necessarily strict one-session risk estimates.
+
+Full test suite: **38 passed**.
