@@ -295,3 +295,66 @@ CONSUMBEES has the largest 1% tail estimates. These historical measures are sens
 The complete-row policy drops dates with missing prices across the ETF universe. As a result, adjacent retained return observations may span more than one exchange session. These estimates describe losses between retained observations and are not necessarily strict one-session risk estimates.
 
 Full test suite: **38 passed**.
+## Session 7: Maximum drawdown
+
+Added `drawdown_series` and `max_drawdown` to `src/portfolio_lab/risk.py`. The drawdown series compares each price with its running peak, so values are zero or negative.
+
+The hand-calculated test uses prices 100 → 120 → 90 → 110. Its maximum drawdown is 90 / 120 − 1 = −25%.
+
+Plotted NIFTYBEES drawdown in `reports/output/niftybees_drawdown.png`. Its maximum drawdown over this sample is −36.34%, during the 2020 decline. The chart suggests it recovered to its previous peak near the end of 2020. At the end of the sample, it was below its previous peak again.
+
+The 2020 recovery timing is estimated visually from the chart.
+## Session 8: Covariance shrinkage and stability
+
+Added `sample_cov` and `shrunk_cov` in `src/portfolio_lab/covariance.py`. The sample estimate uses the observed return data directly. The Ledoit-Wolf estimator shrinks the sample covariance toward a structured target and estimates the shrinkage amount from the data.
+
+Tests check that both covariance matrices are symmetric and have positive eigenvalues.
+
+The rolling calendar-year comparison saved every covariance-entry change between adjacent windows to `reports/output/covariance_entry_changes.csv`. The summary was saved to `reports/output/covariance_stability_summary.csv`.
+
+| Window end | Observations | Sample condition number | Ledoit-Wolf condition number |
+|---|---:|---:|---:|
+| 2016-12-31 | 208 | 1,431.3 | 55.8 |
+| 2017-12-31 | 237 | 1,682.4 | 27.8 |
+| 2018-12-31 | 246 | 1,203.9 | 134.7 |
+| 2019-12-31 | 243 | 1,667.2 | 117.6 |
+| 2020-12-31 | 249 | 10,911.2 | 72.6 |
+| 2021-12-31 | 248 | 4,988.9 | 133.9 |
+| 2022-12-31 | 246 | 1,509.7 | 146.6 |
+| 2023-12-31 | 230 | 406.9 | 104.7 |
+| 2024-12-31 | 242 | 1,112.2 | 64.0 |
+
+Ledoit-Wolf had a lower condition number in every window, with the clearest difference in 2020. Entry changes were generally a little smaller under shrinkage, though not every entry or transition changed less. The windows had 208–249 retained observations because the complete-row policy removed dates with missing ETF prices; they do not each contain exactly 252 return observations.
+## Module 3: Portfolio risk analysis
+
+### Session 6: Value at Risk and Expected Shortfall
+
+Implemented historical Value at Risk (VaR) and Expected Shortfall (ES) for return data. Added tests for known normal-distribution examples, positive loss amounts, and the relationship between ES and VaR.
+
+Ran the metrics on the eight Indian ETFs at the 5% and 1% levels. The results showed higher tail-loss estimates at the 1% level than at 5%. LIQUIDBEES had estimates near zero in this sample; this does not mean it is risk-free. These are historical estimates, and the dataset’s missing-date policy means some adjacent returns may span more than one market session.
+
+### Session 7: Drawdowns
+
+Implemented drawdown and maximum drawdown calculations and added tests using a small hand-checkable price series. Generated a drawdown plot for NIFTYBEES.NS.
+
+The maximum drawdown was **-36.34%**. The plot showed a major decline around 2020 and a later drawdown near the end of the sample. Drawdown measures a fall from a previous peak; it differs from a loss measured only between two adjacent dates.
+
+### Session 8: Covariance estimation and stability
+
+Implemented sample covariance and Ledoit–Wolf shrinkage covariance, with tests for symmetry and positive eigenvalues. Compared estimates across expanding calendar-year windows and saved the results under `reports/output/`.
+
+The sample covariance matrices were often poorly conditioned. For example, the 2020 window had a sample condition number of about **10,911**, compared with about **72.6** after shrinkage. Shrinkage reduced the condition number in every reported window. Entry changes between windows varied, so shrinkage did not make every estimate more stable by every measure.
+
+The windows had **208–249 observations**, rather than a full trading year, because rows with missing prices had been dropped. The window-to-window comparison is an estimate based on this dataset and policy.
+
+### Session 9: Portfolio volatility and risk contributions
+
+Implemented portfolio volatility and component risk contributions, then tested them against a two-asset example with a hand-calculated covariance matrix. The tests check that component contributions sum to portfolio volatility.
+
+For an equal-weight portfolio of the eight ETFs, estimated volatility was **0.84% per return period**. PSUBNKBEES.NS had the largest risk share relative to its 12.5% portfolio weight: it contributed **24.06%** of measured risk. CONSUMBEES.NS contributed 17.39%, and BANKBEES.NS contributed 16.82%.
+
+Risk contributions depend on each ETF’s volatility and its covariance with the rest of the portfolio, so equal portfolio weights do not imply equal risk contributions. The reported volatility uses the project’s observed return intervals; because dates with missing prices were dropped, some intervals may span more than one market session.
+
+### Verification
+
+The Module 3 test suite passed: **42 tests passed** after Sessions 6–8. Record the final full-suite result after running pytest with the Session 9 tests included.
