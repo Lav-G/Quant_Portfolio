@@ -1,7 +1,9 @@
-"""Historical risk measures calculated from return observations."""
+"""Historical risk measures calculated from return and price observations."""
 
 import numpy as np
 import pandas as pd
+
+from portfolio_lab.data import check_prices
 
 
 def _validate_returns(log_returns: pd.DataFrame) -> pd.DataFrame:
@@ -30,7 +32,9 @@ def _validate_confidence(confidence: float) -> float:
     try:
         confidence = float(confidence)
     except (TypeError, ValueError):
-        raise ValueError("confidence must be a number between 0 and 1.") from None
+        raise ValueError(
+            "confidence must be a number between 0 and 1."
+        ) from None
 
     if not np.isfinite(confidence) or not 0 < confidence < 1:
         raise ValueError("confidence must be a number between 0 and 1.")
@@ -81,3 +85,19 @@ def expected_shortfall(
     result.name = f"ES_{confidence:.0%}"
 
     return result
+
+
+def drawdown_series(prices: pd.DataFrame) -> pd.DataFrame:
+    """Return each price's change from its running peak."""
+    checked = check_prices(prices)
+    running_peak = checked.cummax()
+
+    return checked / running_peak - 1.0
+
+
+def max_drawdown(prices: pd.DataFrame) -> pd.Series:
+    """Return the worst peak-to-trough drawdown for each asset."""
+    drawdowns = drawdown_series(prices)
+
+    # Each price is at most its running peak, so every drawdown is <= 0.
+    return drawdowns.min()
