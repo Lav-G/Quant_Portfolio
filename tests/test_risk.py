@@ -2,7 +2,12 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from portfolio_lab.risk import expected_shortfall, historical_var
+from portfolio_lab.risk import (
+    drawdown_series,
+    expected_shortfall,
+    historical_var,
+    max_drawdown,
+)
 
 
 def make_normal_returns():
@@ -17,7 +22,7 @@ def test_historical_var_matches_normal_5_percent_theory():
 
     var = historical_var(returns, confidence=0.95)
 
-    # For normally distributed returns, 95% VaR is about 1.645 standard deviations.
+    # For normal returns, 95% VaR is about 1.645 standard deviations.
     expected_var = 1.645 * 0.02
     assert var["ETF"] == pytest.approx(expected_var, abs=0.0005)
     assert var["ETF"] > 0
@@ -51,3 +56,28 @@ def test_var_rejects_invalid_confidence(confidence):
 
     with pytest.raises(ValueError):
         historical_var(returns, confidence=confidence)
+
+
+def test_max_drawdown_matches_hand_calculation():
+    dates = pd.bdate_range("2024-01-01", periods=4, name="Date")
+    prices = pd.DataFrame(
+        {"ETF": [100.0, 120.0, 90.0, 110.0]},
+        index=dates,
+    )
+
+    result = max_drawdown(prices)
+
+    assert result["ETF"] == pytest.approx(90.0 / 120.0 - 1.0)
+
+
+def test_drawdown_series_never_goes_above_zero():
+    dates = pd.bdate_range("2024-01-01", periods=4, name="Date")
+    prices = pd.DataFrame(
+        {"ETF": [100.0, 120.0, 90.0, 125.0]},
+        index=dates,
+    )
+
+    result = drawdown_series(prices)
+
+    assert (result <= 0).all().all()
+    assert result["ETF"].iloc[-1] == pytest.approx(0.0)
