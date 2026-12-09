@@ -358,3 +358,107 @@ Risk contributions depend on each ETF’s volatility and its covariance with the
 ### Verification
 
 The Module 3 test suite passed: **42 tests passed** after Sessions 6–8. Record the final full-suite result after running pytest with the Session 9 tests included.
+## Module 4: Optimizer
+
+### Session 10: Equal weight and a safe solver
+
+### Work done
+
+Added `src/portfolio_lab/optimize.py` with:
+
+- `equal_weight(n)`, the benchmark portfolio with each asset at 1/n.
+- `solve_weights(objective, n, max_weight)`, a shared solver built on SciPy's SLSQP method. It starts from equal weights, keeps each weight between 0 and the cap, forces the weights to sum to 1, and raises an error if the cap is too small or the solver reports failure. It never returns unchecked weights.
+
+Tests are in `tests/test_optimize.py`:
+
+- Equal-weight entries equal 1/n, and the weights sum to 1.
+- Equal weight rejects zero assets.
+- An impossible cap (8 assets with a 10% cap, which can hold at most 80%) raises `ValueError`.
+- Minimizing the sum of squared weights returns equal weights, which has a known answer.
+- The solver result sums to 1 and respects the cap, even when the target is not allowed.
+
+### Results
+
+- `tests/test_optimize.py`: 5 passing.
+- Full project suite: 49 passing.
+
+### Partner sign-off
+
+Pending. Person A to explain in their own words why equal weight is the benchmark that other optimizers must beat.
+## Session 11: Minimum variance
+
+### Work done
+
+- Upgraded `solve_weights` with two optional inputs: `ftol` (solver precision) and `extra_constraints` (extra rules, used later for target returns). Defaults keep Session 10 unchanged.
+- Added `min_variance(cov, max_weight)`, which minimizes w' Σ w under the cap.
+- Scaling fix: daily variances are about 0.0001, so the raw objective is tiny and the solver stopped early. Dividing by the largest variance brings the numbers close to 1, and a tight tolerance (`ftol=1e-12`) lets the solver converge. The weights are unchanged; only the numerical scale differs.
+
+### Checks
+
+- Two-asset closed-form test: uncorrelated assets with variances 0.0001 and 0.0004 give weights 0.8 and 0.2, as expected by hand.
+- Scaling exercise: with `scale = 1.0` the closed-form test failed and the weights stayed near equal. After restoring the fix, the test passed.
+- Real data (cleaned prices, Ledoit-Wolf shrunk daily covariance, 50% cap): all weights between 0 and 0.5, sum 1.0. Weights: 
+NIFTYBEES.NS: 15.67%
+JUNIORBEES.NS: 3.03%
+BANKBEES.NS: 0.00%
+PSUBNKBEES.NS: 0.00%
+CPSEETF.NS: 0.99%
+GOLDBEES.NS: 28.61%
+LIQUIDBEES.NS: 50.00% (at the cap)
+CONSUMBEES.NS: 1.70%
+
+### Results
+
+- `tests/test_optimize.py`: 8 passing.
+- Full project suite: 52 passing.
+
+### Partner sign-off
+
+Pending. Person A to explain in their own words why dividing the objective by its largest variance fixes the early stopping.
+
+## Session 12: Maximum Sharpe
+
+### Work done
+
+- Added `portfolio_sharpe(w, mean, cov, risk_free)`, the Sharpe ratio using annual mean and annual covariance together.
+- Added `max_sharpe(mean, cov, risk_free, max_weight)`, which minimizes the negative Sharpe ratio using the shared solver. The default tolerance is used, because Sharpe values are already order one.
+- Unit rule: annual mean must be paired with annual covariance (daily covariance x 252). Mixing them makes the Sharpe ratio about 16 times too large.
+
+### Checks
+
+- Obvious case: asset 1 with double the return and equal risk receives the largest weight.
+- Unit mismatch test: the wrong units give a Sharpe ratio exactly sqrt(252) times the correct value.
+- Real data (50% cap, risk-free rate set to 0 for now): weights [paste your output here]. Max Sharpe ratio 1.577. Min-variance Sharpe ratio 1.5608.
+
+### Results
+
+- `tests/test_optimize.py`: 10 passing.
+- Full project suite: 54 passing.
+
+### Partner sign-off
+
+Pending. Person A to report whether any weight sits at the 50% cap, and to explain why the max Sharpe and min variance portfolios differ.
+
+## Session 13: The efficient frontier
+
+### Work done
+
+- Added `min_variance_for_return(mean, cov, target_return, max_weight)`, the lowest-risk portfolio that reaches a target return. It uses the same scaling fix as `min_variance` and adds the return as an extra constraint.
+- Added `efficient_frontier(mean, cov, max_weight, points)`, which spreads targets evenly between the minimum-variance return and the highest return the cap allows.
+- Added `scripts/efficient_frontier.py`, which plots the frontier with equal weight and max Sharpe marked, and saves the chart and CSV to `reports/output/`.
+
+### Checks
+
+- Every frontier point has volatility at least as high as the minimum-variance portfolio.
+- Each frontier point reaches its target return.
+- Real data (50% cap, annual units, risk-free rate 0): max Sharpe ratio 1.577, equal weight return 0.10490895426375435 and volatility 0.1336154123098051.
+- [If you changed the highest-return end to 0.9999, record it here and why.]
+
+### Results
+
+- `tests/test_optimize.py`: 13 passing.
+- Full project suite: 57 passing.
+
+### Partner sign-off
+
+Pending. Person A to write a paragraph explaining where equal weight sits on the frontier and what that means for the benchmark.
