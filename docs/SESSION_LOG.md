@@ -459,6 +459,152 @@ Pending. Person A to report whether any weight sits at the 50% cap, and to expla
 - `tests/test_optimize.py`: 13 passing.
 - Full project suite: 57 passing.
 
-### Partner sign-off
+## Module 5: Backtesting settings
 
-Pending. Person A to write a paragraph explaining where equal weight sits on the frontier and what that means for the benchmark.
+These settings were chosen before running the backtests and were kept fixed during the main strategy comparison.
+
+- Lookback window: 252 trading days.
+- Default rebalance frequency: every 21 trading days.
+- Maximum weight per ETF: 50%.
+- Base transaction cost: 10 basis points per trade. This is a scenario assumption, not a verified estimate of actual trading costs.
+- Cost sensitivity runs: 0, 10, and 50 basis points.
+- Rebalance frequency comparison: 5, 21, and 63 trading days.
+- Risk-free rate used in the backtest comparison: 0%.
+- Price data: `data/raw/indian_etf_prices_after_split_fix.csv`.
+
+## Session 14: Daily simulation loop
+
+### Work done
+
+Implemented the daily portfolio backtesting engine in `src/portfolio_lab/backtest.py`.
+
+The engine simulates a portfolio through historical return observations. It uses a lookback window to estimate portfolio weights, rebalances on the selected schedule, applies transaction costs, and tracks portfolio value and turnover.
+
+The backtest uses historical data available up to the decision point to determine weights. The future-return test checks that changing returns after a decision point does not change that earlier decision, helping guard against look-ahead bias.
+
+### Hand-check
+
+With equal weights, AAA rises 10% and BBB stays flat. The portfolio return is 5%, so its value rises from 1.00 to 1.05.
+
+After AAA rises, its weight drifts to 11/21 (about 52.38%) and BBB's to 10/21 (about 47.62%). On the next scheduled rebalance, returning to equal weights requires turnover of 1/21 (about 4.76%). The portfolio value stays at 1.05 on the flat-return days.
+
+### Verification
+
+The focused backtest tests passed. The tests cover the simulation loop and the effect of future returns on earlier decisions.
+
+## Session 15: Transaction costs and rebalance frequency
+
+### Results
+
+The cost and rebalance-frequency sensitivity script completed successfully. Each scenario produced 2,089 portfolio observations.
+
+| Rebalance schedule | Cost (bps) | Observations | Final value from 1 | Total return | Total turnover |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 21 days | 0 | 2089 | 3.178683 | 2.178683 | 4.134851 |
+| 21 days | 10 | 2089 | 3.165565 | 2.165565 | 4.134851 |
+| 21 days | 50 | 2089 | 3.113597 | 2.113597 | 4.134851 |
+| 5 days | 10 | 2089 | 3.119028 | 2.119028 | 6.905177 |
+| 63 days | 10 | 2089 | 3.201347 | 2.201347 | 2.815069 |
+
+### Interpretation
+
+At the same 21-day schedule, increasing transaction costs from 0 to 50 basis points reduced the final portfolio value.
+
+At 10 basis points, rebalancing every 5 days produced the highest turnover and a lower final value than the 21-day and 63-day schedules. Rebalancing every 63 days produced the lowest turnover and the highest final value in this experiment.
+
+These results show that trading frequency and transaction costs can materially affect historical backtest performance. They do not establish that a 63-day schedule will perform best in future markets.
+
+Final value is the growth of one unit invested. Total return is final value minus one. Total turnover is the sum of the absolute changes in portfolio weights recorded by the backtest.
+
+## Session 16: Portfolio strategy comparison
+
+### Work done
+
+Added `src/portfolio_lab/backtest_strategies.py` to connect the existing portfolio optimizers to the backtesting engine.
+
+The comparison uses three portfolio-weighting rules:
+
+- Equal weight: assigns the same weight to every ETF.
+- Minimum variance: chooses weights intended to minimize estimated portfolio variance.
+- Maximum Sharpe: chooses weights intended to maximize the estimated Sharpe ratio.
+
+All three strategies use the same historical price data, 252-day lookback, 21-day rebalance schedule, 50% maximum ETF weight, 10-basis-point transaction-cost assumption, and 0% risk-free rate.
+
+Added `src/portfolio_lab/backtest_metrics.py` to calculate the portfolio-level performance measures. Added `scripts/compare_backtest_strategies.py` to run the comparison and save the results and portfolio-growth chart.
+
+### Strategy comparison results
+
+Each strategy produced 2,089 portfolio observations. The initial portfolio value was 1.
+
+| Metric | Equal Weight | Minimum Variance | Maximum Sharpe |
+| --- | ---: | ---: | ---: |
+| Final portfolio value | 3.1656 | 2.0652 | 2.1568 |
+| Total return | 216.56% | 106.52% | 115.68% |
+| CAGR | 14.91% | 9.14% | 9.72% |
+| Annualized volatility | 12.68% | 4.75% | 6.65% |
+| Sharpe ratio | 1.1606 | 1.8646 | 1.4278 |
+| Maximum drawdown | -29.02% | -9.99% | -8.08% |
+| Total turnover | 4.1349 | 6.1046 | 22.2823 |
+
+### Interpretation
+
+- Equal Weight achieved the highest final portfolio value and CAGR in this historical comparison.
+- Minimum Variance had the lowest annualized volatility and the highest realized Sharpe ratio.
+- Maximum Sharpe had the smallest maximum drawdown in this comparison, but also the highest total turnover.
+- The Maximum Sharpe strategy's name refers to its optimization objective using estimated inputs. It does not guarantee the highest realized Sharpe ratio over the subsequent backtest.
+- The higher turnover of Maximum Sharpe indicates that its portfolio weights changed more over the simulation, making transaction-cost assumptions especially relevant.
+
+These are historical backtest results, not forecasts or guarantees of future performance. The 10-basis-point transaction cost and 0% risk-free rate are modelling assumptions.
+
+## Session 17: Performance metrics and final verification
+
+### Work done
+
+Added `calculate_metrics` in `src/portfolio_lab/backtest_metrics.py` to calculate:
+
+- Compound annual growth rate (CAGR).
+- Annualized volatility.
+- Sharpe ratio.
+- Maximum drawdown, including the initial portfolio value.
+- Total turnover.
+
+Added tests for the metric calculations and for the validity of the three strategy-weighting rules.
+
+The covariance implementation was also changed to a NumPy-based Ledoit-Wolf shrinkage calculation, removing the dependency on the scikit-learn compiled component that was blocked by Windows Application Control on this computer.
+
+### Generated outputs
+
+The strategy comparison script saves:
+
+- `reports/output/backtest_strategy_comparison.csv`
+- `reports/output/backtest_strategy_growth.png`
+
+The cost-sensitivity script produces the transaction-cost and rebalance-frequency comparison.
+
+### Final verification
+
+The complete project test suite was run using:
+
+```text
+python -m pytest -q
+```
+
+Result:
+
+```text
+68 passed in 1.10s
+```
+
+The direct `pytest -q` launcher was blocked by the computer's Windows Application Control policy. Running pytest as a Python module worked successfully.
+
+### Limitations and assumptions
+
+- The backtest uses historical ETF prices. Historical performance does not predict future performance.
+- The 10-basis-point transaction cost is a scenario assumption, not a verified estimate of actual execution costs.
+- The risk-free rate is set to 0% for this comparison.
+- The 252-day lookback and 21-day default rebalance schedule are modelling choices.
+- The complete-row price-data policy removes dates with missing prices across the ETF universe. Consequently, some adjacent retained return observations may span more than one exchange session.
+- CONSUMBEES has documented thin-trading and noisy-price concerns in the earlier data analysis. Its historical returns and risk estimates should be interpreted cautiously.
+- Total turnover is the sum of absolute changes in portfolio weights as calculated by this project. It should not automatically be interpreted as one-way traded notional.
+
+Module 5 implementation and automated tests are complete. The results and assumptions should be retained with the project so that the backtest can be reproduced and reviewed.
