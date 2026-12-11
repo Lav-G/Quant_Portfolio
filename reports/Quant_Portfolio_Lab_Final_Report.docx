@@ -1,0 +1,142 @@
+QUANT PORTFOLIO LAB
+Quantitative Portfolio Construction, Backtesting and Risk Analysis
+
+Final Project Report
+Indian Exchange-Traded Fund Universe | 2015–2024
+1. Executive Summary
+Quant Portfolio Lab is an educational quantitative-finance toolkit developed to study portfolio construction, historical backtesting, risk measurement, robustness testing and option-based hedging using a selected universe of Indian exchange-traded funds (ETFs).
+The project compares three portfolio strategies: Equal Weight, Minimum Variance and Maximum Sharpe. It also examines transaction costs, parameter sensitivity, walk-forward out-of-sample performance, covariance conditioning, Monte Carlo option pricing and a theoretical protective-put overlay.
+The results demonstrate that no single strategy dominates every performance measure. Maximum Sharpe achieved the strongest in-sample return, Minimum Variance produced the lowest volatility and drawdown, and Equal Weight recorded a slightly higher holdout Sharpe ratio than Maximum Sharpe.
+Project scope
+•	Eight Indian ETFs covering equity, sector, gold and liquid exposure.
+•	Historical portfolio construction and backtesting.
+•	Risk, drawdown, turnover and transaction-cost analysis.
+•	Walk-forward validation, bootstrap comparison and sensitivity testing.
+•	Black–Scholes, Monte Carlo pricing and protective-put analysis.
+
+ 2. Data and Methodology
+The project uses a frozen historical ETF price dataset stored at data/raw/indian_etf_prices_after_split_fix.csv. The selected universe contains NIFTYBEES, JUNIORBEES, BANKBEES, PSUBNKBEES, CPSEETF, GOLDBEES, LIQUIDBEES and CONSUMBEES.
+The main full-sample strategy comparison contains 2,089 observations over the 2015–2024 study period.
+ETF universe: annualised historical statistics
+ETF	annual_mean	annual_vol
+NIFTYBEES.NS	12.37%	15.52%
+JUNIORBEES.NS	14.50%	17.73%
+BANKBEES.NS	10.92%	22.07%
+PSUBNKBEES.NS	4.70%	33.11%
+CPSEETF.NS	13.17%	22.44%
+GOLDBEES.NS	10.32%	12.92%
+LIQUIDBEES.NS	4.13%	1.17%
+CONSUMBEES.NS	13.81%	34.07%
+
+Portfolio strategies
+•	Equal Weight: distributes capital equally across the selected ETFs.
+•	Minimum Variance: selects portfolio weights to minimise estimated portfolio variance under the configured constraints.
+•	Maximum Sharpe: seeks the portfolio with the highest estimated risk-adjusted return under the configured constraints.
+Backtesting configuration
+The configuration uses a 252-trading-day lookback, 21-trading-day rebalancing interval, 50% maximum asset weight and a base transaction cost of 10 basis points.
+The annual risk-free rate is fixed at 8.31%, using the 91-day Government of India Treasury Bill cut-off yield from the auction dated 31 December 2014. This is a fixed starting-date proxy, not a time-varying daily risk-free series.
+Walk-forward validation design
+The walk-forward validation uses a 31 December 2021 split date, 504 training days and 126-day test blocks. Five complete test blocks were evaluated from 3 January 2022 to 20 August 2024, using 630 test observations. The final 88 observations in the dataset were not included in those five complete test blocks.
+
+ 3. Full-Sample Backtest Results
+Strategy	CAGR	Volatility	Sharpe	Max Drawdown	Turnover
+Equal Weight	14.91%	12.68%	0.531	-29.02%	4.1349
+Minimum Variance	9.14%	4.75%	0.185	-9.99%	6.1046
+Maximum Sharpe	16.26%	12.78%	0.618	-15.77%	50.7007
+
+Maximum Sharpe achieved the highest full-sample CAGR at 16.26% and the highest Sharpe ratio at 0.618. However, its total turnover of 50.70 was substantially higher than the other strategies, indicating a much greater level of portfolio trading in this backtest.
+Minimum Variance had the lowest annualised volatility at 4.75% and the shallowest maximum drawdown at approximately -9.99%. Its CAGR was lower at 9.14%. Equal Weight delivered a 14.91% CAGR, with 12.68% annualised volatility and a maximum drawdown of approximately -29.02%.
+ 
+Figure 1. Portfolio growth comparison. The chart compares the historical growth paths of the portfolio strategies.
+ 
+Figure 2. Efficient frontier generated from the selected ETF universe.
+The maximum-Sharpe frontier portfolio allocated approximately 50.0% to JUNIORBEES, 39.9% to GOLDBEES, 6.8% to CONSUMBEES and 3.3% to NIFTYBEES. The remaining ETFs received zero weight in that solution. The 50% allocation reflects the configured maximum-weight constraint.
+
+ 4. Risk Analysis and Out-of-Sample Validation
+Risk contribution
+Equal allocation does not imply equal contribution to portfolio risk. In the equal-weight portfolio, PSUBNKBEES contributed approximately 24.07% of total risk, the largest share. CONSUMBEES contributed 17.39%, BANKBEES 16.82% and CPSEETF 15.38%. GOLDBEES and LIQUIDBEES contributed less than 0.5% each.
+ 
+Figure 3. Equal-weight portfolio risk contributions. Risk shares differ from the equal 12.5% capital allocations.
+Walk-forward holdout results
+Strategy	CAGR	Volatility	Sharpe	Max Drawdown	Turnover
+Equal weight	27.75%	11.44%	1.502	-11.46%	1.3388
+Min variance	12.57%	4.61%	0.861	-4.08%	1.5103
+Max Sharpe	35.58%	16.10%	1.477	-12.82%	4.8415
+
+In the walk-forward holdout, Maximum Sharpe recorded the highest CAGR at 35.58%, but also the highest volatility at 16.10%. Equal Weight recorded a 27.75% CAGR and a Sharpe ratio of 1.502, slightly above Maximum Sharpe's 1.477. Minimum Variance had the lowest volatility and shallowest drawdown in this holdout.
+ 
+Figure 4. Walk-forward portfolio growth over the evaluated holdout blocks.
+ 
+Figure 5. Historical drawdown of NIFTYBEES, used as the reference ETF.
+The NIFTYBEES reference series recorded a maximum drawdown of approximately -36.34% over the analysed period.
+
+ 5. Robustness and Sensitivity Analysis
+Transaction-cost and rebalance scenarios
+scenario	cost_bps	rebalance_every_days	observations	final_value_from_1	total_return	total_turnover
+21 days, 0 bps	0.0000	21.0000	2089.0000	3.1787	2.1787	4.1349
+21 days, 10 bps	10.0000	21.0000	2089.0000	3.1656	2.1656	4.1349
+21 days, 50 bps	50.0000	21.0000	2089.0000	3.1136	2.1136	4.1349
+5 days, 10 bps	10.0000	5.0000	2089.0000	3.1190	2.1190	6.9052
+63 days, 10 bps	10.0000	63.0000	2089.0000	3.2013	2.2013	2.8151
+
+For the 21-day base rebalance schedule, increasing transaction costs from 0 to 10 and 50 basis points reduced the final portfolio value from approximately 3.1787 to 3.1656 and 3.1136, respectively. A 5-day rebalance schedule increased turnover relative to the base schedule, while a 63-day schedule reduced turnover.
+Parameter sensitivity
+The sensitivity experiment evaluates combinations of lookback periods, transaction costs and maximum-weight caps. Maximum Sharpe outperformed Equal Weight in 24 of 27 tested configurations, but not in every configuration. Minimum Variance produced a shallower drawdown than Equal Weight in all 27 configurations.
+ 
+Figure 6. Sharpe-ratio sensitivity across lookback periods, weight caps and transaction-cost assumptions.
+Covariance stability
+The covariance-stability analysis compared sample covariance matrices with shrinkage estimates. Shrinkage reduced the reported condition number in each of the nine yearly windows examined. This indicates improved numerical conditioning in those estimates; it does not, by itself, establish better forecasts or future returns.
+window_end	observations	sample_condition_number	shrunk_condition_number	sample_mean_abs_entry_change	sample_max_abs_entry_change	shrunk_mean_abs_entry_change	shrunk_max_abs_entry_change
+2016-12-31	208.0000	1431.3200	140.3904	-	-	-	-
+2017-12-31	237.0000	1682.4037	38.7308	0.0000	0.0003	0.0000	0.0003
+2018-12-31	246.0000	1203.9437	276.1137	0.0000	0.0007	0.0000	0.0007
+2019-12-31	243.0000	1667.2483	192.1923	0.0000	0.0001	0.0000	0.0001
+2020-12-31	249.0000	10911.1581	92.1162	0.0001	0.0005	0.0001	0.0005
+2021-12-31	248.0000	4988.9065	249.3726	0.0001	0.0005	0.0001	0.0005
+2022-12-31	246.0000	1509.6813	229.4592	0.0000	0.0002	0.0000	0.0002
+2023-12-31	230.0000	406.8533	188.8315	0.0000	0.0001	0.0000	0.0001
+2024-12-31	242.0000	1112.1564	76.4533	0.0000	0.0002	0.0000	0.0002
+
+
+ 6. Option Pricing and Protective-Put Analysis
+Monte Carlo pricing
+The project implements Black–Scholes pricing and Monte Carlo simulation for a European option. The Black–Scholes reference price for the configured example is approximately 12.2832. As the number of Monte Carlo paths increases, the simulated estimate approaches the analytical reference value.
+Simulation Paths	Monte Carlo Price	Standard Error	95% CI Lower	95% CI Upper	Black-Scholes Price	Absolute Error	Relative Error
+10000.0000	12.1754	0.1570	11.8677	12.4831	12.2832	0.1078	0.0088
+100000.0000	12.2484	0.0497	12.1509	12.3459	12.2832	0.0348	0.0028
+1000000.0000	12.2854	0.0157	12.2547	12.3162	12.2832	0.0022	0.0002
+
+ 
+Figure 7. Monte Carlo option-price convergence as simulation paths increase.
+Protective-put comparison
+A theoretical protective-put overlay was compared with the unhedged portfolio strategies. For Equal Weight, the simulated put overlay reduced volatility and maximum drawdown while increasing the reported CAGR and Sharpe ratio. For Minimum Variance, volatility and drawdown improved slightly, while CAGR and Sharpe were slightly lower. For Maximum Sharpe, volatility and drawdown improved, while CAGR was lower and Sharpe was higher.
+Strategy	Portfolio	Final Portfolio Value	Total Return	CAGR	Annualized Volatility	Sharpe Ratio	Maximum Drawdown
+Equal Weight	Unhedged	3.1656	2.1656	0.1491	0.1268	0.5307	-0.2902
+Equal Weight	Protective Put	3.2414	2.2414	0.1524	0.1036	0.6508	-0.1418
+Minimum Variance	Unhedged	2.0652	1.0652	0.0914	0.0475	0.1849	-0.0999
+Minimum Variance	Protective Put	2.0619	1.0619	0.0912	0.0468	0.1830	-0.0953
+Maximum Sharpe	Unhedged	3.4859	2.4859	0.1626	0.1278	0.6180	-0.1577
+Maximum Sharpe	Protective Put	3.3924	2.3924	0.1588	0.1124	0.6574	-0.1140
+
+ 
+Figure 8. Growth comparison of unhedged and protective-put strategy variants.
+ 
+Figure 9. Drawdown comparison of unhedged and protective-put strategy variants.
+The hedge is a theoretical portfolio-NAV proxy. It does not model actual exchange-traded option contract sizing, option-market liquidity, bid-ask spreads, taxes or all transaction costs. The results should not be interpreted as evidence of executable real-world hedge returns.
+
+ 7. Statistical Comparison, Limitations and Conclusion
+Bootstrap Sharpe comparison
+The bootstrap analysis used 1000 resamples. The mean resampled Sharpe difference was -0.205, the median was -0.185, and the 90% interval was [-0.768, 0.335]. The interval includes zero. Therefore, this analysis does not establish a statistically significant difference in Sharpe performance under the test.
+The bootstrap comparison uses its own out-of-sample return sample and should not be treated as identical to the five-block walk-forward evaluation. The two analyses answer related but distinct questions.
+Limitations
+•	Historical performance does not guarantee future performance.
+•	The risk-free rate is a fixed 8.31% starting-date proxy rather than a time-varying daily series.
+•	Results depend on the selected ETF universe, historical data and configured assumptions.
+•	Optimisation results can be sensitive to estimated returns and covariance matrices.
+•	The high turnover of the Maximum Sharpe strategy may make its historical performance more sensitive to implementation costs.
+•	The protective-put model is theoretical and does not reproduce all real option-market execution conditions.
+•	The walk-forward evaluation uses five complete 126-day test blocks; the remaining 88 observations are not included in those blocks.
+•	Reproducibility on the same machine and frozen inputs does not independently validate the underlying data or model assumptions.
+Conclusion
+Quant Portfolio Lab demonstrates an end-to-end quantitative portfolio research workflow: data preparation, portfolio optimisation, backtesting, risk analysis, robustness checks, out-of-sample evaluation and option-based risk overlays. The results highlight the trade-off between return, volatility, drawdown and turnover. Maximum Sharpe performed strongly in-sample, Equal Weight had a slightly higher holdout Sharpe ratio, and Minimum Variance consistently emphasised lower risk. No strategy should be described as universally superior on the basis of these historical experiments.
+This project is intended for educational and research purposes. It is not investment advice or a recommendation to buy or sell any financial instrument.
