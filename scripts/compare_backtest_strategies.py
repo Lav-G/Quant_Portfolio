@@ -17,27 +17,24 @@ from portfolio_lab.backtest_strategies import (
     min_variance_rule,
     max_sharpe_rule,
 )
+from portfolio_lab.config import load_config, risk_free_rate
 from portfolio_lab.data import load_prices_csv
 from portfolio_lab.returns import log_returns
 
 
 ROOT = Path(__file__).resolve().parents[1]
+CONFIG = load_config()
 
-PRICE_FILE = (
-    ROOT
-    / "data"
-    / "raw"
-    / "indian_etf_prices_after_split_fix.csv"
-)
+PRICE_FILE = ROOT / CONFIG["data"]["price_file"]
 
 OUTPUT_DIR = ROOT / "reports" / "output"
 SUMMARY_FILE = OUTPUT_DIR / "backtest_strategy_comparison.csv"
 CHART_FILE = OUTPUT_DIR / "backtest_strategy_growth.png"
 
-LOOKBACK = 252
-REBALANCE_DAYS = 21
-TRANSACTION_COST_BPS = 10
-RISK_FREE_RATE = 0.0
+LOOKBACK = int(CONFIG["backtest"]["lookback_days"])
+REBALANCE_DAYS = int(CONFIG["backtest"]["rebalance_days"])
+TRANSACTION_COST_BPS = float(CONFIG["backtest"]["transaction_cost_bps"])
+RISK_FREE_RATE = risk_free_rate()
 
 
 STRATEGIES = {
@@ -52,7 +49,6 @@ def main() -> None:
 
     OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
-    # Load the cleaned ETF prices and calculate daily log returns.
     prices = load_prices_csv(PRICE_FILE)
     daily_log_returns = log_returns(prices)
 
@@ -68,8 +64,8 @@ def main() -> None:
     print(f"Return observations: {len(daily_log_returns)}")
     print(f"Lookback: {LOOKBACK} trading days")
     print(f"Rebalancing: every {REBALANCE_DAYS} trading days")
-    print(f"Transaction cost: {TRANSACTION_COST_BPS} bps")
-    print(f"Risk-free rate assumption: {RISK_FREE_RATE:.2%}")
+    print(f"Transaction cost: {TRANSACTION_COST_BPS:g} bps")
+    print(f"Annual risk-free rate: {RISK_FREE_RATE:.2%}")
     print("=" * 65)
 
     metric_rows = []
@@ -99,12 +95,9 @@ def main() -> None:
         metrics["Observations"] = len(result)
 
         metric_rows.append(metrics)
-
         portfolio_values[strategy_name] = result["portfolio_value"]
 
-    # Build one comparison table for all strategies.
-    comparison = pd.DataFrame(metric_rows)
-    comparison = comparison.set_index("Strategy")
+    comparison = pd.DataFrame(metric_rows).set_index("Strategy")
 
     column_order = [
         "Final Portfolio Value",
@@ -118,10 +111,8 @@ def main() -> None:
     ]
 
     comparison = comparison[column_order]
-
     comparison.to_csv(SUMMARY_FILE)
 
-    # Plot cumulative portfolio value for all three strategies.
     growth = pd.DataFrame(portfolio_values)
 
     ax = growth.plot(figsize=(12, 7), linewidth=1.5)
@@ -135,14 +126,9 @@ def main() -> None:
     plt.savefig(CHART_FILE, dpi=150)
     plt.close()
 
-    # Display the results.
     print("\n\nSTRATEGY PERFORMANCE SUMMARY")
     print("=" * 100)
-    print(
-        comparison.to_string(
-            float_format=lambda value: f"{value:,.4f}"
-        )
-    )
+    print(comparison.to_string(float_format=lambda value: f"{value:,.4f}"))
 
     print("\nSaved comparison table:")
     print(SUMMARY_FILE)
