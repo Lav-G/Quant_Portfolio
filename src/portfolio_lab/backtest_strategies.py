@@ -4,16 +4,14 @@
 import numpy as np
 import pandas as pd
 
+from portfolio_lab.config import load_config, risk_free_rate
 from portfolio_lab.covariance import shrunk_cov
 from portfolio_lab.optimize import equal_weight, min_variance, max_sharpe
 from portfolio_lab.returns import TRADING_DAYS, annualized_mean
 
 
-MAX_WEIGHT = 0.50
-RISK_FREE_RATE = 0.0
+MAX_WEIGHT = float(load_config()["backtest"]["max_weight"])
 
-# SLSQP can leave a tiny numerical residual in its sum-to-one constraint.
-# This tolerance is only for correcting that floating-point residual.
 WEIGHT_TOLERANCE = 1e-6
 
 
@@ -63,7 +61,6 @@ def _to_series(
     if (values > MAX_WEIGHT + WEIGHT_TOLERANCE).any():
         raise ValueError("Optimizer exceeded the maximum weight.")
 
-    # Remove only tiny numerical violations of the permitted bounds.
     values = np.clip(values, 0.0, MAX_WEIGHT)
 
     residual = 1.0 - float(values.sum())
@@ -75,7 +72,6 @@ def _to_series(
         )
 
     if residual > 0:
-        # Add the tiny missing amount to an asset with available headroom.
         for index in np.argsort(MAX_WEIGHT - values)[::-1]:
             adjustment = min(residual, MAX_WEIGHT - values[index])
             values[index] += adjustment
@@ -85,7 +81,6 @@ def _to_series(
                 break
 
     elif residual < 0:
-        # Remove the tiny excess from an asset with sufficient weight.
         residual = -residual
 
         for index in np.argsort(values)[::-1]:
@@ -110,6 +105,7 @@ def equal_weight_rule(history: pd.DataFrame) -> pd.Series:
 
     history = _validate_history(history)
     weights = equal_weight(len(history.columns))
+
     return _to_series(weights, history.columns)
 
 
@@ -139,7 +135,7 @@ def max_sharpe_rule(history: pd.DataFrame) -> pd.Series:
     weights = max_sharpe(
         mean_returns.to_numpy(),
         covariance.to_numpy(),
-        risk_free=RISK_FREE_RATE,
+        risk_free=risk_free_rate(),
         max_weight=MAX_WEIGHT,
     )
 

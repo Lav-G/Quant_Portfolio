@@ -1,3 +1,4 @@
+
 """Run a daily portfolio backtest with periodic rebalancing."""
 
 from collections.abc import Callable
@@ -13,6 +14,8 @@ def run_backtest(
     lookback: int,
     rebalance_every: int,
     cost_bps: float,
+    initial_weights: pd.Series | np.ndarray | None = None,
+    initial_value: float = 1.0,
 ) -> pd.DataFrame:
     """Simulate a long-only portfolio using only past returns for each decision.
 
@@ -82,9 +85,43 @@ def run_backtest(
     asset_names = log_rets.columns
     number_of_assets = len(asset_names)
 
-    # The backtest begins in cash. The first rebalance invests that cash.
-    current_weights = np.zeros(number_of_assets, dtype=float)
-    portfolio_value = 1.0
+    # A normal backtest begins in cash. Walk-forward folds can pass the
+    # previous fold's ending holdings and NAV to avoid fictitious re-entry.
+    if initial_weights is None:
+        current_weights = np.zeros(number_of_assets, dtype=float)
+    elif isinstance(initial_weights, pd.Series):
+        if (
+            not initial_weights.index.is_unique
+            or set(initial_weights.index) != set(asset_names)
+        ):
+            raise ValueError(
+                "Initial weights must match the return columns exactly."
+            )
+        current_weights = initial_weights.reindex(asset_names).to_numpy(
+            dtype=float
+        )
+    else:
+        current_weights = np.asarray(initial_weights, dtype=float).copy()
+
+    if current_weights.ndim != 1 or len(current_weights) != number_of_assets:
+        raise ValueError("Initial weights must have one value per asset.")
+
+    if not np.isfinite(current_weights).all() or (current_weights < 0).any():
+        raise ValueError("Initial weights must be finite and non-negative.")
+
+    if initial_weights is not None and not np.isclose(
+        current_weights.sum(), 1.0, atol=1e-8
+    ):
+        raise ValueError("Invested initial weights must sum to 1.")
+
+    try:
+        portfolio_value = float(initial_value)
+    except (TypeError, ValueError) as error:
+        raise TypeError("initial_value must be numeric.") from error
+
+    if not np.isfinite(portfolio_value) or portfolio_value <= 0:
+        raise ValueError("initial_value must be finite and positive.")
+
     cost_rate = cost_bps / 10_000.0
     results = []
 
@@ -139,8 +176,11 @@ def run_backtest(
 
         # Transaction costs reduce the day's portfolio value on rebalance days.
         cost_fraction = turnover * cost_rate
+
         if cost_fraction >= 1.0:
-            raise ValueError("Transaction costs cannot consume the whole portfolio.")
+            raise ValueError(
+                "Transaction costs cannot consume the whole portfolio."
+            )
 
         net_portfolio_return = (
             (1.0 - cost_fraction) * (1.0 + gross_portfolio_return) - 1.0
@@ -148,7 +188,9 @@ def run_backtest(
         portfolio_value *= 1.0 + net_portfolio_return
 
         if not np.isfinite(portfolio_value) or portfolio_value <= 0:
-            raise ValueError("Portfolio value became non-positive or non-finite.")
+            raise ValueError(
+                "Portfolio value became non-positive or non-finite."
+            )
 
         results.append(
             {
@@ -158,7 +200,7 @@ def run_backtest(
             }
         )
 
-        # Returns change the holdings' relative sizes, so weights drift each day.
+        # Returns change the holdings' relative sizes, so weights drift daily.
         current_weights = (
             current_weights * (1.0 + daily_asset_returns)
         ) / (1.0 + gross_portfolio_return)
@@ -168,4 +210,10 @@ def run_backtest(
         index=log_rets.index[lookback:],
     )
     result.index.name = log_rets.index.name
+
+    result.attrs["ending_weights"] = tuple(
+        float(value) for value in current_weights
+    )
+    result.attrs["ending_value"] = float(portfolio_value)
+
     return result

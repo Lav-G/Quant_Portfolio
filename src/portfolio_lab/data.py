@@ -48,7 +48,11 @@ def correct_known_split_anomalies(
     correction_dates = pd.to_datetime(
         ["2019-12-19", "2019-12-20"]
     )
+    reference_dates = pd.to_datetime(
+        ["2019-12-18", "2019-12-23"]
+    )
 
+    check_prices(prices)
     corrected = prices.copy()
     dates_to_correct = correction_dates.intersection(corrected.index)
 
@@ -66,10 +70,34 @@ def correct_known_split_anomalies(
             f"Prices are missing split-affected tickers: {missing_tickers}"
         )
 
-    for ticker, factor in split_factors.items():
-        corrected.loc[dates_to_correct, ticker] = (
-            corrected.loc[dates_to_correct, ticker] * factor
+    missing_reference_dates = [
+        date.date().isoformat()
+        for date in reference_dates
+        if date not in corrected.index
+    ]
+    if missing_reference_dates:
+        raise ValueError(
+            "Split correction requires the Dec 18 and Dec 23, 2019 "
+            f"reference prices; missing: {missing_reference_dates}"
         )
+
+    for ticker, factor in split_factors.items():
+        # The geometric mean of the clean prices before and after the event
+        # gives a scale reference. Only multiply values that are still near
+        # 1/factor of that reference, so calling this on corrected data is safe.
+        reference_price = np.sqrt(
+            corrected.loc[reference_dates[0], ticker]
+            * corrected.loc[reference_dates[1], ticker]
+        )
+        for date in dates_to_correct:
+            scale_ratio = corrected.loc[date, ticker] / reference_price
+            if scale_ratio <= 2.0 / factor:
+                corrected.loc[date, ticker] *= factor
+            elif scale_ratio < 0.5:
+                raise ValueError(
+                    f"Ambiguous split scale for {ticker} on {date.date()}: "
+                    f"price is {scale_ratio:.3f} of nearby reference."
+                )
 
     return check_prices(corrected)
 
