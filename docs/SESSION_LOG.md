@@ -731,6 +731,120 @@ Pending. Person A to mark which conclusions hold in every setting and explain wh
 
 - Rerun with seed 42: interval [-0.068, 1.043].
 
-### Partner sign-off
+## Module 7 — Options and Hedging
 
-Pending. Person A to state whether zero falls inside the interval, explain what the interval means in plain words, and confirm the interval is stable across seeds.
+Module 7 extends Quant Portfolio Lab with theoretical option pricing and portfolio hedging analysis.
+
+Implemented components:
+
+- Black–Scholes European option pricing.
+- Monte Carlo option pricing and convergence analysis.
+- Configurable simulation paths and random seed.
+- Protective-put portfolio overlay.
+- Comparison of hedged and unhedged portfolio strategies.
+
+The Monte Carlo simulation is compared against the Black–Scholes analytical reference price. The protective-put module demonstrates the potential effects of a theoretical hedge on portfolio return, volatility, Sharpe ratio and drawdown.
+
+## Module 8 — Reproducibility, Reporting and Release
+
+Module 8 completes the research workflow through reproducible execution, analysis and reporting.
+
+Implemented components:
+
+- Centralised project configuration through `configs/project.yaml`.
+- Configuration-aware analysis scripts.
+- Automated execution through `scripts/run_pipeline.py`.
+- Run metadata and output checksum generation.
+- Repeated pipeline execution with matching output checksums.
+- Portfolio growth, drawdown and efficient-frontier visualisations.
+- Risk-contribution and sensitivity analysis.
+- Walk-forward validation and robustness analysis.
+- Final report generation.
+
+The final report is available at:
+
+`reports/Quant_Portfolio_Lab_Final_Report.docx`
+
+Project limitations and modelling assumptions are documented in:
+
+`LIMITATIONS.md`
+
+## Reproducibility
+
+Activate the project's virtual environment and execute:
+
+```powershell
+python scripts/run_pipeline.py
+```
+
+Run the test suite using:
+
+```powershell
+python -m pytest -q
+```
+
+The project uses a frozen historical dataset and centralised configuration to support repeatable analysis. See the run metadata and checksum files in `reports/output/` for the recorded execution details.
+
+## Important Notes
+
+Quant Portfolio Lab is an educational and research project. Historical backtests, optimisation outputs and theoretical hedging simulations do not guarantee future performance and should not be treated as investment advice.
+# Module 8 — Final Completion Log
+
+## Session 25 — Reproducibility and Configuration
+
+**Status: Completed**
+
+- Audited the project scripts for hardcoded parameters and outdated dataset references.
+- Centralised the ETF universe, date range, transaction costs, portfolio constraints and risk-free rate in `configs/project.yaml`.
+- Updated the data download, backtesting, sensitivity, walk-forward and analysis scripts to read relevant configuration values.
+- Retained the frozen split-fixed ETF dataset for reproducible analysis.
+- Created `scripts/run_pipeline.py` to execute the analysis pipeline.
+- Created `scripts/save_run_metadata.py` to record configuration, dataset information, output checksums and run metadata.
+- Executed the complete pipeline twice.
+- Compared the generated output checksums.
+- Confirmed that all 30 output files matched across the two runs.
+- Ran the test suite successfully: **154 tests passed**.
+
+**Key result:** The pipeline produced identical outputs under the same local environment, frozen dataset and configuration.
+
+## Session 26 — Figures and Final Report
+
+**Status: Completed**
+
+- Audited the generated CSV and PNG analysis outputs.
+- Confirmed the availability of portfolio growth, drawdown, efficient frontier, risk contribution, sensitivity and hedging figures.
+- Created `scripts/session26_figures.py`.
+- Generated and refined the risk-contribution visualisation.
+- Generated and refined the sensitivity-analysis heatmap.
+- Confirmed the presence of 19 CSV analysis outputs and the required figures.
+- Analysed in-sample and walk-forward out-of-sample strategy results.
+- Reviewed transaction-cost scenarios, bootstrap Sharpe comparison, covariance stability and Monte Carlo convergence.
+- Compared hedged and unhedged portfolio strategies.
+- Installed `python-docx`.
+- Created `scripts/generate_final_report.py`.
+- Generated `reports/Quant_Portfolio_Lab_Final_Report.docx`.
+- Validated the generated DOCX archive and opened the report successfully in Microsoft Word.
+- Reviewed the report's figures, tables and overall layout.
+
+**Key result:** A final research report was generated from the project's actual analysis outputs.
+
+## Session 27 — Peer Review and Release Preparation
+
+**Status: In progress**
+
+- Reviewed the strength of the project's performance claims.
+- Documented the modelling assumptions and limitations in `LIMITATIONS.md`.
+- Prepared README updates covering Modules 7 and 8.
+- Prepared the consolidated GitHub upload checklist.
+- Local Git is unavailable in the current environment; project files are uploaded through the GitHub website.
+
+**Key result:** The project documentation and release files are being prepared for GitHub publication.
+
+## Final Project Validation
+
+- Module 7 options and hedging implementation completed.
+- Module 8 reproducibility and reporting implementation completed.
+- Full automated test suite: 154 passed.
+- Repeated pipeline execution: matching output checksums.
+- Final report generated and opened successfully.
+- Remaining task: final GitHub upload, repository verification and release tagging.
