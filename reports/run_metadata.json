@@ -1,0 +1,13 @@
+{
+    "project": "Quant Portfolio Lab",
+    "run_timestamp_utc": "2026-12-11T15:19:29.493452+00:00",
+    "python_version": "3.13.17 (tags/v3.13.17:64e080d, Oct 21 2026, 14:08:53) [MSC v.1944 64 bit (AMD64)]",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "dataset": "data\\raw\\indian_etf_prices_after_split_fix.csv",
+    "dataset_sha256": "e9a43fdd70b08a5d9ca46116af26cd54532feac4f780e3f6e95bf494e9533fa1",
+    "configuration_snapshot": "reports\\output\\run_config.yaml",
+    "configuration_sha256": "c59a957bb32dedd2048ca4dfb075f4b749b2c1a7710323e3aee51d612b537ede",
+    "github_commit_sha": "not_recorded",
+    "analysis_output_count": 28,
+    "checksums_file": "reports\\output\\output_checksums.json"
+}
