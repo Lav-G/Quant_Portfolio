@@ -3,12 +3,12 @@ import pandas as pd
 from portfolio_lab.data import correct_known_split_anomalies
 
 
-def test_correct_known_split_anomalies_changes_only_two_dates():
+def make_split_prices():
     dates = pd.DatetimeIndex(
         ["2019-12-18", "2019-12-19", "2019-12-20", "2019-12-23"],
         name="Date",
     )
-    prices = pd.DataFrame(
+    return pd.DataFrame(
         {
             "NIFTYBEES.NS": [129.254, 13.020, 13.034, 129.930],
             "BANKBEES.NS": [328.695, 32.951, 33.091, 330.710],
@@ -18,6 +18,11 @@ def test_correct_known_split_anomalies_changes_only_two_dates():
         },
         index=dates,
     )
+
+
+def test_correct_known_split_anomalies_changes_only_two_dates():
+    prices = make_split_prices()
+    dates = prices.index
     original = prices.copy()
 
     corrected = correct_known_split_anomalies(prices)
@@ -30,3 +35,12 @@ def test_correct_known_split_anomalies_changes_only_two_dates():
 
     pd.testing.assert_frame_equal(corrected, expected)
     pd.testing.assert_frame_equal(prices, original)
+
+
+def test_correct_known_split_anomalies_is_safe_to_call_twice():
+    prices = make_split_prices()
+
+    corrected_once = correct_known_split_anomalies(prices)
+    corrected_twice = correct_known_split_anomalies(corrected_once)
+
+    pd.testing.assert_frame_equal(corrected_twice, corrected_once)
