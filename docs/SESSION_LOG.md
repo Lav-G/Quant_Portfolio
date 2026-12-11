@@ -608,3 +608,129 @@ The direct `pytest -q` launcher was blocked by the computer's Windows Applicatio
 - Total turnover is the sum of absolute changes in portfolio weights as calculated by this project. It should not automatically be interpreted as one-way traded notional.
 
 Module 5 implementation and automated tests are complete. The results and assumptions should be retained with the project so that the backtest can be reproduced and reviewed.
+
+## Module 6: Validation
+
+## Session 18: Time-based train and test split
+
+### Split date (logged before results)
+
+- Date written: 2026-12-11
+- Split date: 2021-12-31
+- Reason: about 70% of the data for training, 30% for testing. The split was chosen before any out-of-sample results were examined.
+- Caveat: the Module 2 to 4 results used the full 2015 to 2024 period, so some test-period performance has already been seen. From this point, all out-of-sample judgments use the test period alone.
+
+### Work done
+
+- Added `split_by_date(returns, split_date)` in `src/portfolio_lab/validate.py`. It cuts the returns by time, with training up to and including the split date and test strictly after it. It refuses an empty side.
+- Tests in `tests/test_validate.py`: correct side of the split, no overlap, every row kept, and an empty side rejected.
+
+### Checks
+
+- Real data: training 2015-01-02 to 2021-12-31 1623 days, 
+test 2022-01-03 to 2024-12-31 718 days , overlap [0].
+
+### Results
+
+- `tests/test_validate.py`: 4 passing.
+- Full project suite: 72 passing.
+
+### Partner sign-off
+
+Pending. Person A to write down why the split date was chosen before results were seen, and why a random split would be wrong.
+
+## Session 19: Rolling walk-forward
+
+### Work done
+
+- Added `walk_forward_folds(n_rows, train_days, test_days)` in `src/portfolio_lab/validate.py`. It lists each fold's training and test positions, moving forward by the test length.
+- Added `walk_forward_backtest(log_rets, weight_fn, train_days, test_days, cost_bps)`. For each fold it fits weights on the training window, trades the test block with run_backtest, and moves on. It returns out-of-sample results and fitted weights as separate tables.
+- The out-of-sample value is chained across folds, because each fold restarts from cash.
+- Settings: 504 training days, 126 test days, cost [your COST_BPS] bps. Each fold pays the full entry cost on its first day. This is a small conservative assumption.
+- Script: `scripts/walk_forward.py` writes the chart, metrics, daily results, and fitted weights to `reports/output/`.
+
+### Checks
+
+- Each training window ends before its test block starts (tested, and checked on the fitted weights table).
+- No out-of-sample day appears twice, and each fold contributes exactly the test length.
+- Real data: 14 folds, from 2017-06-12 to 2024-09-11.
+
+### Results
+
+- Out-of-sample metrics by strategy: 
+                CAGR  Annualized Volatility  Sharpe Ratio  Maximum Drawdown  Total Turnover
+Equal weight  0.1439                 0.1255        1.1345           -0.2820            14.0
+Min variance  0.0940                 0.0485        1.8773           -0.0941            14.0
+Max Sharpe    0.1001                 0.0594        1.6352           -0.0912            14.0
+- `tests/test_validate.py`: 8 passing. Full project suite: 76 passing.
+
+### Note on the Session 18 split
+
+The walk-forward covers all periods. In the final report, the folds that fall in 2022 to 2024 are the Session 18 holdout period, and judgments about out-of-sample performance should rest on those folds.
+
+### Partner sign-off
+
+Pending. Person A to describe, from the chart and the fitted weights, what changes across the periods and whether each strategy's weights are stable.
+
+## Session 20: Sensitivity analysis
+
+### Work done
+
+- Added `src/portfolio_lab/sensitivity.py`, with `make_rule` (strategy with an explicit cap), `sensitivity_grid` (every combination of lookback, cost, cap, and strategy), and `conclusion_table` (whether each conclusion holds in each setting).
+- Grid: lookbacks 126, 252, and 504 days; costs 0, 10, and 50 basis points; caps 25%, 50%, and 75%; rebalancing every 21 trading days. That's 81 backtests.
+- Conclusions checked: max Sharpe beats equal weight on Sharpe ratio, and min variance has a shallower maximum drawdown than equal weight.
+
+### Checks
+
+- Baseline row (lookback 252, cap 50%, cost 10 bps) matches Person A's Module 5 comparison: Sharpe 1.428 vs 1.428 for max Sharpe, and 1.161 vs 1.161 for equal weight.
+
+### Results
+
+- Max Sharpe beats equal weight in 24 of 27 settings.
+- Min variance has a shallower drawdown than equal weight in 27 of 27 settings.
+- Fragile settings: 
+Fragile settings (conclusion fails):
+ lookback  cap  cost_bps
+      126 0.50      50.0
+      126 0.75      50.0
+      252 0.75      50.0
+
+### Interpretation
+
+[Write which conclusions hold everywhere, and what the fragile settings mean.]
+
+### Results
+
+- `tests/test_sensitivity.py`: 5 passing. Full project suite: 82 passing.
+
+### Partner sign-off
+
+Pending. Person A to mark which conclusions hold in every setting and explain what the fragile results mean.
+
+## Session 21: Bootstrap confidence intervals
+
+### Work done
+
+- Added `src/portfolio_lab/bootstrap.py` with `sharpe_ratio`, `block_bootstrap_indices` (consecutive 21-day blocks), `bootstrap_sharpe_difference` (paired resampling of max Sharpe and equal weight on the same days), and `interval` (5th and 95th percentiles).
+- Script: `scripts/bootstrap_sharpe.py` uses out-of-sample walk-forward returns (504-day training, 126-day test, 10 bps cost, 50% cap) and 1,000 resamples with seed [SEED].
+- Why blocks: daily returns are correlated over time, so resampling single days would understate the uncertainty.
+
+### Checks
+
+- `tests/test_bootstrap.py`: 7 passing. Full project suite: 89 passing.
+- Observed difference lies inside the interval: Yes.
+- Out-of-sample days used: 1764.
+
+### Results
+
+- Observed Sharpe difference (max Sharpe minus equal weight): [0.501].
+- 90% interval (5th to 95th percentile): [-0.068, 1.043].
+- Zero inside the interval: [Yes].
+
+### Stability
+
+- Rerun with seed 42: interval [-0.068, 1.043].
+
+### Partner sign-off
+
+Pending. Person A to state whether zero falls inside the interval, explain what the interval means in plain words, and confirm the interval is stable across seeds.
