@@ -1,0 +1,58 @@
+
+project:
+  name: Quant Portfolio Lab
+  currency: INR
+
+data:
+  price_file: data/raw/indian_etf_prices_after_split_fix.csv
+  start_date: "2015-01-01"
+  end_date: "2024-12-31"
+  universe:
+    - NIFTYBEES.NS
+    - JUNIORBEES.NS
+    - BANKBEES.NS
+    - PSUBNKBEES.NS
+    - CPSEETF.NS
+    - GOLDBEES.NS
+    - LIQUIDBEES.NS
+    - CONSUMBEES.NS
+
+backtest:
+  trading_days: 252
+  lookback_days: 252
+  rebalance_days: 21
+  max_weight: 0.50
+  transaction_cost_bps: 10.0
+
+risk:
+  risk_free_rate: 0.0831
+  risk_free_rate_date: "2014-12-31"
+  risk_free_rate_instrument: "91-day Government of India Treasury Bill"
+  risk_free_rate_source: "Ministry of Finance, Department of Economic Affairs, Handbook of Statistics on Central Government Debt, November 2015; auction dated 31 December 2014; cut-off yield 8.31%"
+  risk_free_rate_note: "Fixed starting-date proxy applied consistently to the 2015-2024 sample; not a time-varying daily risk-free series."
+
+validation:
+  split_date: "2021-12-31"
+  train_days: 504
+  test_days: 126
+
+sensitivity:
+  lookbacks: [126, 252, 504]
+  costs_bps: [0.0, 10.0, 50.0]
+  caps: [0.25, 0.50, 0.75]
+  rebalance_days: 21
+
+bootstrap:
+  block_length: 21
+  n_resamples: 1000
+  seed: 42
+
+options:
+  spot: 100.0
+  strike: 100.0
+  maturity_years: 1.0
+  volatility: 0.20
+  monte_carlo_paths: [10000, 100000, 1000000]
+  seed: 42
+  hedge_maturity_trading_days: 63
+  hedge_roll_trading_days: 21
