@@ -1,17 +1,24 @@
+
 """Calculate equal-weight portfolio risk contributions."""
 
 from pathlib import Path
 
 import pandas as pd
 
+from portfolio_lab.config import load_config
 from portfolio_lab.covariance import shrunk_cov
 from portfolio_lab.data import load_prices_csv
-from portfolio_lab.portfolio import portfolio_vol, risk_contributions
+from portfolio_lab.portfolio import (
+    portfolio_vol,
+    risk_contributions,
+)
 from portfolio_lab.returns import log_returns
 
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
-PRICE_FILE = PROJECT_ROOT / "data" / "raw" / "indian_etf_prices.csv"
+CONFIG = load_config()
+
+PRICE_FILE = PROJECT_ROOT / CONFIG["data"]["price_file"]
 OUTPUT_FILE = (
     PROJECT_ROOT
     / "reports"
@@ -51,6 +58,7 @@ def main() -> None:
 
     top_asset = results.index[0]
 
+    print(f"Price data: {PRICE_FILE.name}")
     print(f"Equal-weight portfolio volatility: {volatility:.2%}")
     print("\nRisk contributions, sorted by risk share above portfolio weight:")
     print(results.round(4).to_string())
